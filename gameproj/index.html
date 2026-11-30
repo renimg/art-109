@@ -139,6 +139,8 @@
 
 		let playerOnFloor = false;
 		let mouseTime = 0;
+		let door;
+		let model;
 
 		const keyStates = {};
 
@@ -172,7 +174,12 @@
 
 				camera.rotation.y -= event.movementX / 500;
 				camera.rotation.x -= event.movementY / 500;
-
+				if (camera.rotation.x >= 1.57) {
+					camera.rotation.x = 1.57
+				}
+				if (camera.rotation.x <= -1.57) {
+					camera.rotation.x = -1.57
+				}
 			}
 
 		});
@@ -296,17 +303,23 @@
 		const loader = new GLTFLoader().setPath('./models/');
 
 		loader.load('mazemodel.glb', (gltf) => {
-			const model = gltf.scene;
+			model = gltf.scene;
 			model.position.set(0, -1, 0);
 			model.scale.set(0.25, 0.25, 0.25);
 
 			scene.add(model);
 
-			worldOctree.fromGraphNode(model);
+			// worldOctree.fromGraphNode(model);
 
 			model.traverse(child => {
+				door = model.getObjectByName('door');
 
+				// if (child.name) {
+				// 	console.log(child.name, child.type);
+				// }
 			});
+
+			worldOctree.fromGraphNode(model);
 
 			const helper = new OctreeHelper(worldOctree);
 			helper.visible = false;
@@ -318,7 +331,7 @@
 					helper.visible = value;
 				});
 			const controlsFolder = gui.addFolder('Movement Keybinds');
-			
+
 			controlsFolder.add(keyConfig, 'fwd').name('Forward Code');
 			controlsFolder.add(keyConfig, 'bwd').name('Backward Code');
 			controlsFolder.add(keyConfig, 'left').name('Left Code');
@@ -370,8 +383,16 @@
 
 				teleportPlayerIfOob();
 
-			}
+				// if (door) {
+				// 	if (door.rotation.y >= 6.28319) {
+				// 		door.rotation.y = 6.28319
+				// 	} else {
+				// 		door.rotation.y += 0.0125;
+				// 	}
+				// 	console.log(door.rotation.y);
+				// }
 
+			}
 			// const { x, y, z } = camera.position; // Swap 'camera' for any Object3D / Mesh
 			// debugEl.textContent = `X: ${x.toFixed(2)} | Z: ${z.toFixed(2)}`;
 			renderer.render(scene, camera);
