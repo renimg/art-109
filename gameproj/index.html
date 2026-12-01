@@ -7,10 +7,8 @@
 	<title>three.js - misc - octree collisions</title>
 
 	<meta name="viewport" content="width=device-width, user-scalable=no, minimum-scale=1.0, maximum-scale=1.0">
-	<meta property="og:title" content="three.js - misc - octree collisions">
+	<meta property="og:title" content="The Maze">
 	<meta property="og:type" content="website">
-	<meta property="og:url" content="https://threejs.org/examples/games_fps.html">
-	<meta property="og:image" content="https://threejs.org/examples/screenshots/games_fps.jpg">
 	<link rel="stylesheet" href="./css/main.css">
 </head>
 
@@ -69,21 +67,68 @@
 		const debugEl = document.createElement('div');
 		Object.assign(debugEl.style, {
 			position: 'fixed',
-			top: '55px',
-			right: '14px',
+			bottom: '3rem',
+			left: '1rem',
 			padding: '8px 12px',
-			background: 'rgba(0, 0, 0, 0.7)',
-			color: '#00ff00',
-			fontFamily: 'monospace',
-			fontSize: '14px',
+			color: '#FFFFFF',
+			fontFamily: 'Didot',
+			fontSize: '3.5rem',
 			pointerEvents: 'none',
-			zIndex: '9999'
+			zIndex: '9999',
+			webkitTextStroke: '0.5rem black',
+			paintOrder: 'stroke fill'
 		});
 
+		const timerSR = document.createElement('div');
+		Object.assign(timerSR.style, {
+			position: 'fixed',
+			top: '1rem',
+			left: '50%',
+			padding: '8px 12px',
+			color: '#FFFFFF',
+			fontFamily: 'Didot',
+			fontSize: '3.5rem',
+			pointerEvents: 'none',
+			zIndex: '9999',
+			webkitTextStroke: '0.5rem black',
+			paintOrder: 'stroke fill'
+		});
+
+		const credits = document.createElement('div');
+		Object.assign(credits.style, {
+			display: 'none',
+			justifyContent: 'center',
+
+			whiteSpace: 'pre-line',
+			width: '100%',
+			background: 'white',
+			position: 'fixed',
+			height: '100%',
+			maxHeight: '100%',
+			top: '0',
+			left: '0',
+			paddingTop: '10rem',
+			color: '#FFFFFF',
+			fontFamily: 'Didot',
+			fontSize: '3.5rem',
+			pointerEvents: 'none',
+			zIndex: '9999',
+			webkitTextStroke: '0.5rem black',
+			paintOrder: 'stroke fill',
+			lineHeight: '1',
+			textAllign: 'center',
+			maxWidth: '100%'
+		});
+		credits.visible = false;
+
 		document.body.appendChild(debugEl);
+		document.body.appendChild(timerSR);
+		document.body.appendChild(credits);
 
 		const timer = new THREE.Timer();
+		const SpdTimer = new THREE.Timer();
 		timer.connect(document);
+		SpdTimer.connect(document);
 
 		const scene = new THREE.Scene();
 		scene.background = new THREE.Color(0x26282b);
@@ -129,8 +174,14 @@
 
 		const STEPS_PER_FRAME = 5;
 
-
+		const dynOctree = new Octree();
+		const keyBOctree = new Octree();
+		const keyROctree = new Octree();
+		const keyGOctree = new Octree();
+		const keyYOctree = new Octree();
+		let rKey, bKey, gKey, yKey;
 		const worldOctree = new Octree();
+		let keyTotal = 0;
 
 		const playerCollider = new Capsule(new THREE.Vector3(0, 0.35, 0), new THREE.Vector3(0, 1, 0), 0.35);
 
@@ -194,29 +245,93 @@
 			renderer.setSize(window.innerWidth, window.innerHeight);
 
 		}
-
+		const listener = new THREE.AudioListener();
+		camera.add(listener);
+		const sound = new THREE.Audio(listener);
+		const audioLoader = new THREE.AudioLoader();
+		audioLoader.load('./sound/arms.ogg', function (buffer) {
+			const randomDetune = (Math.random() * 2 - 1) * 100;
+			sound.setBuffer(buffer);
+			sound.setDetune(randomDetune);
+			sound.setLoop(true);
+			sound.setVolume(0.25);
+			sound.play();
+		})
 
 		function playerCollisions() {
 
-			const result = worldOctree.capsuleIntersect(playerCollider);
+			const worldResult = worldOctree.capsuleIntersect(playerCollider);
+			const dynResult = dynOctree.capsuleIntersect(playerCollider);
+			const key1Result = keyGOctree.capsuleIntersect(playerCollider);
+			const key2Result = keyBOctree.capsuleIntersect(playerCollider);
+			const key3Result = keyYOctree.capsuleIntersect(playerCollider);
+			const key4Result = keyROctree.capsuleIntersect(playerCollider);
 
 			playerOnFloor = false;
 
-			if (result) {
+			if (worldResult) {
 
 				// determine if the surface we bumped into is something we can stand on
 
-				playerOnFloor = result.normal.y >= 0.15; // allow slopes up to ~81° but ignore sheer vertical walls
+				playerOnFloor = worldResult.normal.y >= 0.15; // allow slopes up to ~81° but ignore sheer vertical walls
 
 				if (!playerOnFloor) {
 
-					playerVelocity.addScaledVector(result.normal, - result.normal.dot(playerVelocity));
+					playerVelocity.addScaledVector(worldResult.normal, - worldResult.normal.dot(playerVelocity));
 
 				}
 
-				if (result.depth >= 1e-10) {
+				if (worldResult.depth >= 1e-10) {
 
-					playerCollider.translate(result.normal.multiplyScalar(result.depth));
+					playerCollider.translate(worldResult.normal.multiplyScalar(worldResult.depth));
+
+				}
+
+			}
+			if (key1Result) {
+				gKey.removeFromParent();
+				keyGOctree.clear();
+				keyTotal++
+				console.log(keyTotal)
+
+			}
+			if (key2Result) {
+				bKey.removeFromParent();
+				keyBOctree.clear();
+				keyTotal++
+				console.log(keyTotal)
+
+			}
+			if (key3Result) {
+				yKey.removeFromParent();
+				keyYOctree.clear();
+				keyTotal++
+				console.log(keyTotal)
+
+			}
+			if (key4Result) {
+				rKey.removeFromParent();
+				keyROctree.clear();
+				keyTotal++
+				console.log(keyTotal)
+
+			}
+
+			if (dynResult) {
+
+				// determine if the surface we bumped into is something we can stand on
+
+				playerOnFloor = dynResult.normal.y >= 0.15; // allow slopes up to ~81° but ignore sheer vertical walls
+
+				if (!playerOnFloor) {
+
+					playerVelocity.addScaledVector(dynResult.normal, - dynResult.normal.dot(playerVelocity));
+
+				}
+
+				if (dynResult.depth >= 1e-10) {
+
+					playerCollider.translate(dynResult.normal.multiplyScalar(dynResult.depth));
 
 				}
 
@@ -302,34 +417,47 @@
 
 		const loader = new GLTFLoader().setPath('./models/');
 
-		loader.load('mazemodel.glb', (gltf) => {
+		loader.load('mazeAllModels.glb', (gltf) => {
 			model = gltf.scene;
 			model.position.set(0, -1, 0);
 			model.scale.set(0.25, 0.25, 0.25);
 
 			scene.add(model);
+			model.updateMatrixWorld(true, true);
+			// worldOctree.fromGraphNode(model);
+			model.traverse(child => {
+				if (!child.isMesh) return;
+
+				if (child.name.startsWith('door_outside')) {
+					door = model.getObjectByName('door_outside');
+					dynOctree.fromGraphNode(door);
+				} else if (child.name.includes('key_g')) {
+					gKey = child;
+					keyGOctree.fromGraphNode(child);
+				} else if (child.name.includes('key_b')) {
+					bKey = child;
+					keyBOctree.fromGraphNode(child);
+				} else if (child.name.includes('key_y')) {
+					yKey = child;
+					keyYOctree.fromGraphNode(child);
+				} else if (child.name.includes('key_r')) {
+					rKey = child;
+					keyROctree.fromGraphNode(child);
+				}
+				else if (!child.name.startsWith('NoCollide_')) {
+					worldOctree.fromGraphNode(child);
+				}
+
+				if (child.name) {
+					console.log(child.name, child.type);
+				}
+			});
 
 			// worldOctree.fromGraphNode(model);
 
-			model.traverse(child => {
-				door = model.getObjectByName('door');
-
-				// if (child.name) {
-				// 	console.log(child.name, child.type);
-				// }
-			});
-
-			worldOctree.fromGraphNode(model);
-
-			const helper = new OctreeHelper(worldOctree);
-			helper.visible = false;
-			scene.add(helper);
 
 			const gui = new GUI({ width: 200 });
-			gui.add({ debug: false }, 'debug')
-				.onChange(function (value) {
-					helper.visible = value;
-				});
+
 			const controlsFolder = gui.addFolder('Movement Keybinds');
 
 			controlsFolder.add(keyConfig, 'fwd').name('Forward Code');
@@ -354,12 +482,19 @@
 		function teleportPlayerIfOob() {
 
 			if (camera.position.y <= - 25) {
-
-				playerCollider.start.set(0, 0.35, 0);
-				playerCollider.end.set(0, 1, 0);
-				playerCollider.radius = 0.35;
-				camera.position.copy(playerCollider.end);
-				camera.rotation.set(0, 0, 0);
+				if (keyTotal >= 4) {
+					Object.assign(credits.style, {
+						display: 'flex'
+					})
+					debugEl.textContent = `You escaped.`
+					SpdTimer.setTimescale(0);
+				} else {
+					playerCollider.start.set(0, 0.35, 0);
+					playerCollider.end.set(0, 1, 0);
+					playerCollider.radius = 0.35;
+					camera.position.copy(playerCollider.end);
+					camera.rotation.set(0, 0, 0);
+				}
 
 			}
 
@@ -367,13 +502,13 @@
 
 
 		function animate() {
-
+			debugEl.textContent = `Keys: ${keyTotal} / 4`;
 			timer.update();
+			SpdTimer.update();
+			timerSR.textContent = SpdTimer.getElapsed().toFixed(2);
 
 			const deltaTime = Math.min(0.05, timer.getDelta()) / STEPS_PER_FRAME;
 
-			// we look for collisions in substeps to mitigate the risk of
-			// an object traversing another too quickly for detection.
 
 			for (let i = 0; i < STEPS_PER_FRAME; i++) {
 
@@ -383,18 +518,26 @@
 
 				teleportPlayerIfOob();
 
-				// if (door) {
-				// 	if (door.rotation.y >= 6.28319) {
-				// 		door.rotation.y = 6.28319
-				// 	} else {
-				// 		door.rotation.y += 0.0125;
-				// 	}
-				// 	console.log(door.rotation.y);
-				// }
-
 			}
-			// const { x, y, z } = camera.position; // Swap 'camera' for any Object3D / Mesh
-			// debugEl.textContent = `X: ${x.toFixed(2)} | Z: ${z.toFixed(2)}`;
+			if (door) {
+				door.updateMatrixWorld(true);
+
+				if (keyTotal === 4) {
+					if (door.rotation.y <= 1.57) {
+						door.rotation.y += 0.0125;
+						dynOctree.clear();
+						dynOctree.fromGraphNode(door);
+					} else {
+						door.rotation.y += 0;
+					}
+
+				}
+			}
+			credits.textContent = `Congradulations.\n
+			Music by highballonline\n
+			Original textures from OpenGameArt.org\n
+			Game by Kimberly Smith
+			Your best time was ${SpdTimer.getElapsed().toFixed(2)}`;
 			renderer.render(scene, camera);
 
 			stats.update();
